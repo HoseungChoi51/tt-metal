@@ -902,3 +902,35 @@ def test_torch_compatibility(device, tensor_shape, keepdim, dim, op, use_legacy)
         assert torch.allclose(
             torch_result, ttnn_result, atol=atol, rtol=rtol, equal_nan=True
         ), f"torch: {torch_result}, ttnn: {ttnn_result}"
+
+
+@pytest.mark.use_module_device
+@pytest.mark.parametrize(
+    "input_shape",
+    [
+        (1, 1, 3, 4),
+        (1, 1, 32, 64),
+        (2, 2, 64, 32),
+        (2, 4, 16, 16),
+    ],
+)
+@pytest.mark.parametrize("op", ["max", "min"])
+@pytest.mark.parametrize("dim", [-1, -2, (-2, -1)])
+@pytest.mark.parametrize("scalar", [2.43, 2.0, -2.43, -2.0])
+def test_min_max_scalar(device, input_shape, op, dim, scalar):
+    """
+    Test torch and ttnn min/max with scalar for different tensor shapes and
+    reduction dims. Validates output values against torch reference results.
+    Covers scalar behavior for min/max reductions (issue #40498).
+    """
+    torch.manual_seed(42)
+
+    torch_input = torch.randn(input_shape, dtype=torch.bfloat16)
+    torch_result = getattr(torch, f"a{op}")(scalar * torch_input, dim=dim, keepdim=True)
+
+    ttnn_input = ttnn.from_torch(torch_input, layout=ttnn.TILE_LAYOUT, device=device)
+    ttnn_result = ttnn.to_torch(getattr(ttnn, op)(ttnn_input, dim=dim, scalar=scalar, keepdim=True))
+
+    passing, output_pcc = comp_allclose_and_pcc(torch_result, ttnn_result, pcc=0.99, rtol=0.01, atol=0.07)
+
+    assert passing, f"{output_pcc}, torch: {torch_result}, ttnn: {ttnn_result}"
