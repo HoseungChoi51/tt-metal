@@ -22,7 +22,8 @@ inline void llk_math_eltwise_unary_sfpu_hardsigmoid_init() {
 template <bool APPROXIMATE, ckernel::ActivationType ACTIVATION, int ITERATIONS = 8>
 inline void llk_math_eltwise_unary_sfpu_hardsigmoid(uint dst_index, int vector_mode = (int)VectorMode::RC) {
     _llk_math_eltwise_unary_sfpu_params_(
-        static_cast<void (*)()>(ckernel::sfpu::_calculate_activation_<APPROXIMATE, ACTIVATION, ITERATIONS>),
+        static_cast<void (*)(std::uint32_t, std::uint32_t)>(
+            ckernel::sfpu::_calculate_activation_<APPROXIMATE, ACTIVATION, ITERATIONS>),
         dst_index,
         dst_index,
         vector_mode);
@@ -49,8 +50,9 @@ template <bool APPROXIMATE, bool is_fp32_dest_acc_en = false, int ITERATIONS = 8
 inline void llk_math_eltwise_unary_sfpu_celu(
     uint dst_index, uint32_t alpha, uint32_t alpha_recip, int vector_mode = (int)VectorMode::RC) {
     _llk_math_eltwise_unary_sfpu_params_(
-        [](uint32_t alpha, uint32_t alpha_recip) {
-            ckernel::sfpu::calculate_celu<APPROXIMATE, is_fp32_dest_acc_en, ITERATIONS>(alpha, alpha_recip);
+        [](std::uint32_t dst_index_in, std::uint32_t dst_index_out, std::uint32_t alpha, std::uint32_t alpha_recip) {
+            ckernel::sfpu::calculate_celu<APPROXIMATE, is_fp32_dest_acc_en, ITERATIONS>(
+                dst_index_in, dst_index_out, alpha, alpha_recip);
         },
         dst_index,
         dst_index,
