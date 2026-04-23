@@ -1327,9 +1327,9 @@ struct BlitzPipelineTestStage {
     MeshCoordinate exit_node_coord;
 };
 
-static std::string pipeline_stage_coord_str(const MeshCoordinate& c) { return fmt::format("({}, {})", c[0], c[1]); }
+std::string pipeline_stage_coord_str(const MeshCoordinate& c) { return fmt::format("({}, {})", c[0], c[1]); }
 
-static bool pipeline_eth_dir_kinds_match(tt::tt_fabric::eth_chan_directions a, tt::tt_fabric::eth_chan_directions b) {
+bool pipeline_eth_dir_kinds_match(tt::tt_fabric::eth_chan_directions a, tt::tt_fabric::eth_chan_directions b) {
     using EthDir = tt::tt_fabric::eth_chan_directions;
     const auto is_z = [](EthDir d) { return d == EthDir::Z; };
     const auto is_nesw = [](EthDir d) {
@@ -1338,7 +1338,7 @@ static bool pipeline_eth_dir_kinds_match(tt::tt_fabric::eth_chan_directions a, t
     return (is_z(a) && is_z(b)) || (is_nesw(a) && is_nesw(b));
 }
 
-static const char* pipeline_eth_chan_dir_cstr(tt::tt_fabric::eth_chan_directions d) {
+const char* pipeline_eth_chan_dir_cstr(tt::tt_fabric::eth_chan_directions d) {
     using EthDir = tt::tt_fabric::eth_chan_directions;
     switch (d) {
         case EthDir::EAST: return "EAST";
@@ -1350,7 +1350,7 @@ static const char* pipeline_eth_chan_dir_cstr(tt::tt_fabric::eth_chan_directions
     }
 }
 
-static bool pipeline_psd_has_direct_eth_edge(
+bool pipeline_psd_has_direct_eth_edge(
     const tt::tt_metal::PhysicalSystemDescriptor& psd,
     const tt::tt_fabric::TopologyMapper& topology_mapper,
     const FabricNodeId& a,
@@ -1363,7 +1363,7 @@ static bool pipeline_psd_has_direct_eth_edge(
     return !psd.get_eth_connections(asic_b, asic_a).empty();
 }
 
-static void pipeline_expect_distinct_entry_exit_per_stage(const std::vector<BlitzPipelineTestStage>& stages) {
+void pipeline_expect_distinct_entry_exit_per_stage(const std::vector<BlitzPipelineTestStage>& stages) {
     for (std::size_t i = 0; i < stages.size(); i++) {
         const auto& s = stages[i];
         EXPECT_NE(s.entry_node_coord, s.exit_node_coord)
@@ -1372,7 +1372,7 @@ static void pipeline_expect_distinct_entry_exit_per_stage(const std::vector<Blit
     }
 }
 
-static void pipeline_expect_no_mesh_coord_reuse(const std::vector<BlitzPipelineTestStage>& stages) {
+void pipeline_expect_no_mesh_coord_reuse(const std::vector<BlitzPipelineTestStage>& stages) {
     std::set<std::pair<std::size_t, std::pair<uint32_t, uint32_t>>> used_coords;
     for (std::size_t i = 0; i < stages.size(); i++) {
         const auto& s = stages[i];
@@ -1388,7 +1388,7 @@ static void pipeline_expect_no_mesh_coord_reuse(const std::vector<BlitzPipelineT
     }
 }
 
-static void pipeline_expect_no_fabric_node_reuse(
+void pipeline_expect_no_fabric_node_reuse(
     const tt::tt_fabric::MeshGraph& mesh_graph, const std::vector<BlitzPipelineTestStage>& stages) {
     std::unordered_set<FabricNodeId> used_fabric_nodes;
     used_fabric_nodes.reserve(stages.size() * 2);
@@ -1404,7 +1404,7 @@ static void pipeline_expect_no_fabric_node_reuse(
     }
 }
 
-static void pipeline_expect_non_empty_fabric_eth_on_stages(
+void pipeline_expect_non_empty_fabric_eth_on_stages(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::MeshGraph& mesh_graph,
     const std::vector<BlitzPipelineTestStage>& stages) {
@@ -1420,7 +1420,7 @@ static void pipeline_expect_non_empty_fabric_eth_on_stages(
     }
 }
 
-static void pipeline_expect_consecutive_intermesh_hops_in_control_plane(
+void pipeline_expect_consecutive_intermesh_hops_in_control_plane(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::MeshGraph& mesh_graph,
     const std::vector<BlitzPipelineTestStage>& stages) {
@@ -1452,7 +1452,7 @@ static void pipeline_expect_consecutive_intermesh_hops_in_control_plane(
     }
 }
 
-static void pipeline_expect_full_ring_hop_dir_kinds(
+void pipeline_expect_full_ring_hop_dir_kinds(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::MeshGraph& mesh_graph,
     const std::vector<BlitzPipelineTestStage>& stages) {
@@ -1484,7 +1484,7 @@ static void pipeline_expect_full_ring_hop_dir_kinds(
     }
 }
 
-static void pipeline_expect_loopback_differs_from_stage0(const std::vector<BlitzPipelineTestStage>& stages) {
+void pipeline_expect_loopback_differs_from_stage0(const std::vector<BlitzPipelineTestStage>& stages) {
     const auto& stage_0 = stages[0];
     const auto& loopback = stages.back();
     EXPECT_TRUE(
@@ -1494,7 +1494,7 @@ static void pipeline_expect_loopback_differs_from_stage0(const std::vector<Blitz
         << ", exit=" << pipeline_stage_coord_str(loopback.exit_node_coord);
 }
 
-static void pipeline_expect_intermesh_pairs_psd_and_dir_kinds(
+void pipeline_expect_intermesh_pairs_psd_and_dir_kinds(
     const tt::tt_fabric::ControlPlane& control_plane, const std::vector<MeshId>& mesh_ids, std::size_t num_meshes) {
     const auto& psd = control_plane.get_physical_system_descriptor();
     const auto& topology_mapper = control_plane.get_topology_mapper();
@@ -1532,7 +1532,7 @@ static void pipeline_expect_intermesh_pairs_psd_and_dir_kinds(
     }
 }
 
-static void pipeline_expect_ring_stage_exits_psd_adjacent(
+void pipeline_expect_ring_stage_exits_psd_adjacent(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::MeshGraph& mesh_graph,
     const std::vector<BlitzPipelineTestStage>& stages) {
@@ -1553,7 +1553,7 @@ static void pipeline_expect_ring_stage_exits_psd_adjacent(
     }
 }
 
-static void pipeline_expect_symmetric_intermesh_pair_counts(
+void pipeline_expect_symmetric_intermesh_pair_counts(
     const tt::tt_fabric::ControlPlane& control_plane, const std::vector<MeshId>& mesh_ids, std::size_t num_meshes) {
     for (std::size_t i = 0; i < num_meshes; i++) {
         for (std::size_t j = i + 1; j < num_meshes; j++) {
@@ -1569,7 +1569,7 @@ static void pipeline_expect_symmetric_intermesh_pair_counts(
     }
 }
 
-static void pipeline_expect_mgd_mesh_pairs_report_channels(
+void pipeline_expect_mgd_mesh_pairs_report_channels(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::RequestedIntermeshConnections& requested_intermesh_connections,
     const tt::tt_fabric::RequestedIntermeshPorts& requested_intermesh_ports) {
@@ -1625,7 +1625,7 @@ void validate_blitz_pipeline_stages_shape_through_mgd(
 
 using PipelineEthDir = tt::tt_fabric::eth_chan_directions;
 
-static void pipeline_intermesh_expect_z_neighbor_unique_per_chip(
+void pipeline_intermesh_expect_z_neighbor_unique_per_chip(
     const tt::tt_fabric::ControlPlane& control_plane, const std::vector<MeshId>& mesh_ids, std::size_t num_meshes) {
     // (A) Per-chip: at most one neighbor mesh via Z.
     std::map<std::pair<uint32_t, ChipId>, std::set<uint32_t>> chip_z_neighbors;
@@ -1668,7 +1668,7 @@ static void pipeline_intermesh_expect_z_neighbor_unique_per_chip(
     }
 }
 
-static void pipeline_intermesh_expect_mgd_strict_channel_adequacy(
+void pipeline_intermesh_expect_mgd_strict_channel_adequacy(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::RequestedIntermeshPorts& requested_intermesh_ports) {
     for (const auto& [src_u, dst_map] : requested_intermesh_ports) {
@@ -1688,7 +1688,7 @@ static void pipeline_intermesh_expect_mgd_strict_channel_adequacy(
     }
 }
 
-static void pipeline_intermesh_expect_mgd_relaxed_nonzero(
+void pipeline_intermesh_expect_mgd_relaxed_nonzero(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::RequestedIntermeshConnections& requested_intermesh_connections) {
     for (const auto& [src_u, dst_map] : requested_intermesh_connections) {
@@ -1703,7 +1703,7 @@ static void pipeline_intermesh_expect_mgd_relaxed_nonzero(
     }
 }
 
-static void pipeline_intermesh_expect_mgd_pair_adequacy(
+void pipeline_intermesh_expect_mgd_pair_adequacy(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::RequestedIntermeshConnections& requested_intermesh_connections,
     const tt::tt_fabric::RequestedIntermeshPorts& requested_intermesh_ports) {
@@ -1714,7 +1714,7 @@ static void pipeline_intermesh_expect_mgd_pair_adequacy(
     pipeline_intermesh_expect_mgd_relaxed_nonzero(control_plane, requested_intermesh_connections);
 }
 
-static void pipeline_intermesh_expect_router_symmetry(
+void pipeline_intermesh_expect_router_symmetry(
     const tt::tt_fabric::ControlPlane& control_plane, const std::vector<MeshId>& mesh_ids, std::size_t num_meshes) {
     // (C) Router symmetry + direction kinds
     for (std::size_t i = 0; i < num_meshes; i++) {
@@ -1762,7 +1762,7 @@ static void pipeline_intermesh_expect_router_symmetry(
     }
 }
 
-static void pipeline_intermesh_expect_psd_cable_for_routed_channels(
+void pipeline_intermesh_expect_psd_cable_for_routed_channels(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_metal::PhysicalSystemDescriptor& psd,
     const tt::tt_fabric::TopologyMapper& topology_mapper,
@@ -1817,7 +1817,7 @@ static void pipeline_intermesh_expect_psd_cable_for_routed_channels(
     }
 }
 
-static void pipeline_intermesh_expect_chan_round_trip(
+void pipeline_intermesh_expect_chan_round_trip(
     const tt::tt_fabric::ControlPlane& control_plane, const std::vector<MeshId>& mesh_ids, std::size_t num_meshes) {
     // (F) Reverse-lookup symmetry
     for (std::size_t i = 0; i < num_meshes; i++) {
@@ -1853,7 +1853,7 @@ static void pipeline_intermesh_expect_chan_round_trip(
     }
 }
 
-static void pipeline_intermesh_expect_no_double_physical_claim(
+void pipeline_intermesh_expect_no_double_physical_claim(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::MeshGraph& mesh_graph,
     const tt::tt_fabric::TopologyMapper& topology_mapper,
@@ -1901,7 +1901,7 @@ static void pipeline_intermesh_expect_no_double_physical_claim(
     }
 }
 
-static void pipeline_intermesh_expect_multi_peer_routing_coherent(
+void pipeline_intermesh_expect_multi_peer_routing_coherent(
     const tt::tt_fabric::ControlPlane& control_plane,
     const tt::tt_fabric::MeshGraph& mesh_graph,
     const tt::tt_metal::PhysicalSystemDescriptor& psd,
@@ -1977,7 +1977,7 @@ static void pipeline_intermesh_expect_multi_peer_routing_coherent(
     }
 }
 
-static void pipeline_intermesh_expect_forwarding_paths(
+void pipeline_intermesh_expect_forwarding_paths(
     const tt::tt_fabric::ControlPlane& control_plane, const std::vector<MeshId>& mesh_ids, std::size_t num_meshes) {
     // (I) Forwarding / fabric route
     auto local_meshes = control_plane.get_local_mesh_id_bindings();
@@ -2023,7 +2023,7 @@ static void pipeline_intermesh_expect_forwarding_paths(
     }
 }
 
-static void pipeline_intermesh_expect_no_orphan_routers(
+void pipeline_intermesh_expect_no_orphan_routers(
     const tt::tt_fabric::ControlPlane& control_plane, const std::vector<MeshId>& mesh_ids, std::size_t num_meshes) {
     // (E) Orphaned inter-mesh routers
     for (std::size_t i = 0; i < num_meshes; i++) {
