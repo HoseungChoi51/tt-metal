@@ -1235,14 +1235,6 @@ class TTNNExperts(TTNNModule):
         Returns:
             Output tensor of shape (1, 1, batch_size_per_device*seq_len, hidden_size)
         """
-        dev = getattr(self, "device", None)
-        n_mesh = _mesh_device_count(dev)
-        if n_mesh is not None and n_mesh <= 1:
-            raise RuntimeError(
-                "TTNNExperts uses all-to-all and needs multiple mesh devices; on 1×1 use a PyTorch MoE path. "
-                "(run_on_devices only checks MESH_DEVICE env, not physical mesh size.)"
-            )
-
         # Extract dimensions
         batch_size_per_device = x.shape[0]
         seq_len = x.shape[2]
@@ -1729,50 +1721,20 @@ def _mesh_to_torch(t):
     return ttnn.to_torch(t)
 
 
-def _mesh_device_count(device):
-    """Actual devices in the mesh (not MESH_DEVICE / run_on_devices env)."""
-    if device is None:
-        return None
-    fn = getattr(device, "get_num_devices", None)
-    if callable(fn):
-        return int(fn())
-    shape = getattr(device, "shape", None)
-    if shape is not None:
-        n = 1
-        for d in shape:
-            n *= int(d)
-        return n
-    return None
-
-
-def _to_torch_for_fallback(tensor):
-    """Convert symbiote/ttnn input to torch for fallback."""
-    if isinstance(tensor, torch.Tensor):
-        if not isinstance(tensor, TorchTTNNTensor):
-            return tensor
-        if getattr(tensor, "ttnn_tensor", None) is not None:
-            return _mesh_to_torch(tensor.ttnn_tensor)
-        return getattr(tensor, "to_torch", tensor.elem if getattr(tensor, "elem", None) is not None else tensor)
-    if hasattr(tensor, "ttnn_tensor") and tensor.ttnn_tensor is not None:
-        return _mesh_to_torch(tensor.ttnn_tensor)
-    try:
-        if getattr(ttnn, "is_tensor_storage_on_device", None) and ttnn.is_tensor_storage_on_device(tensor):
-            return _mesh_to_torch(tensor)
-    except Exception:
-        pass
-    if hasattr(tensor, "to_torch"):
-        out = tensor.to_torch
-        if callable(out):
-            return out()
-        return out
-    return tensor
-
-
-# @trace_disabled
+@trace_enabled
 class TTNNDeepseekV2MoE(TTNNModule):
     """TTNN symbiote for DeepSeek V2 MoE.
+
     Uses TTNNDeepseekOCRMoEGate, reuses TTNNExperts for moe_infer, and TTNNGlm4MoeMLP for shared expert.
+
+    Trace-enabled: forward is pure TTNN. The host-resident torch fallback has
+    been removed so failures surface at the call site instead of silently
+    round-tripping through CPU. Parent TTNNDeepseekV2DecoderLayer stays
+    @trace_disabled because of LlamaAttention's host ops, but this module
+    participates in any outer trace that does run.
     """
+
+    _bypass_tensor_wrapping: bool = True
 
     def __init__(self, config):
         super().__init__()
@@ -1814,7 +1776,7 @@ class TTNNDeepseekV2MoE(TTNNModule):
             up_w = expert.up_proj.weight
             down_w = expert.down_proj.weight
             gate_up_list.append(torch.cat([gate_w, up_w], dim=0))
-            down_list.append(down_w.T)
+            down_list.append(down_w.T)  # (intermediate, hidden) — TTNNExperts sparse_matmul uses A@B convention
         gate_up_proj = torch.stack(gate_up_list, dim=0)
         down_proj = torch.stack(down_list, dim=0)
         out = type("DeepseekV2ExpertsStack", (), {})()
@@ -1859,33 +1821,7 @@ class TTNNDeepseekV2MoE(TTNNModule):
         return ttnn.reshape(routed_output, orig_shape)
 
     def forward(self, hidden_states):
-        self._used_fallback = False
-        device = getattr(self, "device", None)
-        if device is None:
-            self._used_fallback = True
-            inp = _to_torch_for_fallback(hidden_states)
-            with torch.no_grad():
-                return self._fallback_torch_layer(inp)
-        n_mesh = _mesh_device_count(device)
-        if n_mesh is not None and n_mesh <= 1:
-            self._used_fallback = True
-            inp = _to_torch_for_fallback(hidden_states)
-            with torch.no_grad():
-                out = self._fallback_torch_layer(inp)
-            return ttnn.from_torch(
-                out.to(torch.bfloat16),
-                dtype=ttnn.bfloat16,
-                device=device,
-                layout=ttnn.TILE_LAYOUT,
-                memory_config=ttnn.DRAM_MEMORY_CONFIG,
-            )
-        try:
-            return self._forward_ttnn(hidden_states)
-        except Exception:
-            self._used_fallback = True
-            inp = _to_torch_for_fallback(hidden_states)
-            with torch.no_grad():
-                return self._fallback_torch_layer(inp)
+        return self._forward_ttnn(hidden_states)
 
 
 # @trace_enabled
