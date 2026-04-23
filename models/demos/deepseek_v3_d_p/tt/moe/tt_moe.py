@@ -342,11 +342,13 @@ class TtMoe(LightweightModule):
         # ========================================
         # Reshape 3D -> 2D for gate: (batch, seq, emb) -> (batch*seq, emb)
         x_for_gate = ttnn.reshape(x, (x.shape[0] * x.shape[1], x.shape[2]))
-        if x_for_gate.layout != ttnn.TILE_LAYOUT:
+        x_for_gate_is_copy = x_for_gate.layout != ttnn.TILE_LAYOUT
+        if x_for_gate_is_copy:
             x_for_gate = ttnn.to_layout(x_for_gate, ttnn.TILE_LAYOUT)
 
         scores, indices, gate_logits, tt_expert_offsets, tt_expert_token_counts = self.gate(x_for_gate)
-        ttnn.deallocate(x_for_gate)  # x_for_gate is no longer needed.
+        if x_for_gate_is_copy:
+            ttnn.deallocate(x_for_gate)  # safe: to_layout produced a new buffer, x is unaffected
         gate_logits = (
             ttnn.to_memory_config(gate_logits, ttnn.DRAM_MEMORY_CONFIG)
             if return_intermediates
@@ -403,11 +405,13 @@ class TtMoe(LightweightModule):
         # ========================================
         # Shared expert expects replicated input (full emb_dim)
         # Convert x to TILE_LAYOUT for shared expert
+        x_tiled_is_copy = x.layout != ttnn.TILE_LAYOUT
         x_tiled = ttnn.to_layout(x, ttnn.TILE_LAYOUT)
         logger.debug(f"[TtMoe.forward] x_tiled shape: {x_tiled.shape}")
 
         shared_output = self.shared_expert(x_tiled)
-        ttnn.deallocate(x_tiled)  # x_tiled is only used for shared expert, deallocate immediately
+        if x_tiled_is_copy:
+            ttnn.deallocate(x_tiled)  # safe: to_layout produced a new buffer, x is unaffected
         logger.debug(f"[TtMoe.forward] Shared expert output shape: {shared_output.shape}")
 
         # ========================================
