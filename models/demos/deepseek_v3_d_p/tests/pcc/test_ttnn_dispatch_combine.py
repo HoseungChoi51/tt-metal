@@ -666,7 +666,12 @@ def test_ttnn_dispatch_combine_overflow(
     ],
     indirect=["mesh_device", "device_params"],
 )
-def test_ttnn_dispatch_combine_top4(mesh_device, num_links, topology):
+@pytest.mark.parametrize(
+    "input_layout",
+    [ttnn.TILE_LAYOUT, ttnn.ROW_MAJOR_LAYOUT],
+    ids=["tile", "row_major"],
+)
+def test_ttnn_dispatch_combine_top4(mesh_device, num_links, topology, input_layout):
     """Regression test for num_experts_per_tok > 2 (previously caused hangs due to undersized CB buffering)."""
     test_ttnn_dispatch_combine(
         mesh_device=mesh_device,
@@ -678,4 +683,5 @@ def test_ttnn_dispatch_combine_top4(mesh_device, num_links, topology):
         num_links=num_links,
         topology=topology,
         use_predictable_data=True,
+        input_layout=input_layout,
     )
