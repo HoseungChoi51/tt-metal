@@ -32,7 +32,10 @@ import copy
 import hashlib
 import re
 import uuid
-from tqdm import tqdm
+try:
+    from tqdm import tqdm
+except ImportError:
+    tqdm = lambda x, **kwargs: x  # noqa: E731 — fallback when tqdm not installed
 import argparse
 from datetime import datetime
 from pathlib import Path
